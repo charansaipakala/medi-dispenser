@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Medicine Dispenser</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 480px;
+      margin: 24px auto;
+      padding: 0 16px;
+      background: #f5f7fa;
+      color: #222;
+    }
+    .card {
+      background: #fff;
+      padding: 16px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, .08);
+      margin-bottom: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    td, th {
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #1a73e8;
+      color: #fff;
+      cursor: pointer;
+    }
+    button.del {
+      background: #d93025;
+    }
+    button.sec {
+      background: #34a853;
+    }
+    input[type=time] {
+      padding: 7px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h2>Smart Medicine Dispenser</h2>
+    <p><b>RTC Time:</b> <span id="rtcTime">--:--:--</span></p>
+    <p><b>Status:</b> <span id="statusText">Connecting...</span></p>
+    <button type="button" class="sec" onclick="dispenseNow()">Test Dispense Now</button>
+  </div>
+
+  <div class="card">
+    <h3>Add Schedule (24h Time)</h3>
+    <form onsubmit="addSchedule(event)">
+      <input type="time" id="schedTime" required>
+      <button type="submit">Add Schedule</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Active Schedules</h3>
+    <table>
+      <tr><th>Time</th><th>Action</th></tr>
+      <tbody id="scheduleRows">
+        <tr><td colspan="2">No schedules set yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBLX3gDENcioXh0d_M80ZJnZRAuEoDIENA",
+      authDomain: "medi-dispenser-1b5be.firebaseapp.com",
+      databaseURL: "https://medi-dispenser-1b5be-default-rtdb.firebaseio.com",
+      projectId: "medi-dispenser-1b5be",
+      storageBucket: "medi-dispenser-1b5be.firebasestorage.app",
+      messagingSenderId: "456696430579",
+      appId: "1:456696430579:web:7b3e8e537a97bf319a5c86",
+      measurementId: "G-CRW26WLX98"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    db.ref("dispenser/rtcTime").on("value", (snap) => {
+      document.getElementById("rtcTime").textContent = snap.val() || "--:--:--";
+    }, (err) => {
+      document.getElementById("statusText").textContent = "DB Error: " + err.message;
+    });
+
+    db.ref("dispenser/status").on("value", (snap) => {
+      document.getElementById("statusText").textContent = snap.val() || "Idle";
+    }, (err) => {
+      document.getElementById("statusText").textContent = "DB Error: " + err.message;
+    });
+
+    db.ref("dispenser/schedules").on("value", (snap) => {
+      const tbody = document.getElementById("scheduleRows");
+      const data = snap.val();
+      if (!data) {
+        tbody.innerHTML = "<tr><td colspan='2'>No schedules set yet.</td></tr>";
+        return;
+      }
+
+      tbody.innerHTML = "";
+      Object.entries(data).forEach(([key, item]) => {
+        if (!item || !item.time) return;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>${item.time}</b></td>
+          <td><button type="button" class="del" onclick="deleteSchedule('${key}')">Delete</button></td>`;
+        tbody.appendChild(tr);
+      });
+    });
+
+    function addSchedule(e) {
+      e.preventDefault();
+      const input = document.getElementById("schedTime");
+      if (!input.value) return;
+      db.ref("dispenser/schedules").push({ time: input.value });
+      input.value = "";
+    }
+
+    function deleteSchedule(key) {
+      db.ref("dispenser/schedules/" + key).remove();
+    }
+
+    function dispenseNow() {
+      db.ref("dispenser/command").set("DISPENSE_NOW");
+    }
+  </script>
+</body>
+</html>
